@@ -1,4 +1,8 @@
+Updated the local workflow to use setup-android v4, install `platform-tools` through the action, and install Android 35 plus build-tools 35.0.0 with `sdkmanager`. Java 17 and the signing and upload steps are unchanged.
 
+Both previous runs used the same commit, `067279a`, which still contained `setup-android@v3`. Their logs show v3 attempting to install the deprecated `tools` package and failing because it could not find it. I did not commit or push, so GitHub will continue using the committed v3 workflow until the local change is committed.
+
+```yaml
 name: Sign Zarr Sarmaya APK
 
 on:
@@ -22,10 +26,12 @@ jobs:
           java-version: '17'
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
 
-      - name: Install Android Build Tools
-        run: sdkmanager "build-tools;35.0.0"
+      - name: Install Android platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Extract package ZIP
         run: |
@@ -77,3 +83,4 @@ jobs:
         with:
           name: Zarr-Sarmaya-Signed-APK
           path: Zarr-Sarmaya-signed.apk
+```
