@@ -1,10 +1,4 @@
-I’ve confirmed the authorized repository and am retrieving the file itself so I can preserve its exact contents and change only the YAML trigger key.
 
-The corrected file passes YAML parsing, with `"on"` recognized as a string and `workflow_dispatch` present. I couldn’t update the repository itself because no local checkout is available; I did not commit or push. GitHub’s own workflow validation wasn’t run.
-
-[Corrected workflow file](file:///root/.copilot/session-state/2d3e21214672468a97c34f7a4c3df2a4/files/sign-apk.yml)
-
-```yaml
 name: Sign Zarr Sarmaya APK
 
 "on":
@@ -33,22 +27,30 @@ jobs:
           packages: platform-tools
 
       - name: Install Android platform and build tools
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Extract package ZIP
         run: |
-          mkdir package
-          ZIP=$(find . -maxdepth 1 -iname "*.zip" | head -n 1)
-          test -n "$ZIP"
+          mkdir -p package
+          ZIP=$(find . -maxdepth 1 -type f -iname "*.zip" | head -n 1)
+
+          if [ -z "$ZIP" ]; then
+            echo "ERROR: ZIP file not found in repository root"
+            exit 1
+          fi
+
           unzip -q "$ZIP" -d package
 
       - name: Find unsigned APK
         run: |
           APK=$(find package -type f -iname "*unsigned.apk" | head -n 1)
+
           if [ -z "$APK" ]; then
-            echo "Unsigned APK not found in ZIP"
+            echo "ERROR: Unsigned APK not found inside ZIP"
             exit 1
           fi
+
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
 
       - name: Create signing key
@@ -56,10 +58,16 @@ jobs:
           STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASS: ${{ secrets.KEY_PASSWORD }}
         run: |
+          if [ -z "$STORE_PASS" ] || [ -z "$KEY_PASS" ]; then
+            echo "ERROR: Signing secrets are missing"
+            exit 1
+          fi
+
           keytool -genkeypair -v \
             -keystore zarr-sarmaya.jks \
             -alias zarrsarmaya \
-            -keyalg RSA -keysize 2048 \
+            -keyalg RSA \
+            -keysize 2048 \
             -validity 10000 \
             -storepass "$STORE_PASS" \
             -keypass "$KEY_PASS" \
@@ -78,11 +86,11 @@ jobs:
             --out Zarr-Sarmaya-signed.apk \
             "$APK_PATH"
 
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify Zarr-Sarmaya-signed.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify \
+            Zarr-Sarmaya-signed.apk
 
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
           name: Zarr-Sarmaya-Signed-APK
           path: Zarr-Sarmaya-signed.apk
-```
