@@ -34,29 +34,25 @@ jobs:
         run: |
           mkdir -p package
           ZIP=$(find . -maxdepth 1 -type f -iname "*.zip" | head -n 1)
-
           if [ -z "$ZIP" ]; then
-            echo "ERROR: ZIP file not found in repository root"
+            echo "ERROR: ZIP file not found"
             exit 1
           fi
-
           unzip -q "$ZIP" -d package
 
       - name: Find unsigned APK
         run: |
           APK=$(find package -type f -iname "*unsigned.apk" | head -n 1)
-
           if [ -z "$APK" ]; then
-            echo "ERROR: Unsigned APK not found inside ZIP"
+            echo "ERROR: Unsigned APK not found"
             exit 1
           fi
-
           echo "APK_PATH=$APK" >> "$GITHUB_ENV"
 
       - name: Create signing key
         env:
-          STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+          STORE_PASS: ${{ secrets.STORE_PASS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
         run: |
           if [ -z "$STORE_PASS" ] || [ -z "$KEY_PASS" ]; then
             echo "ERROR: Signing secrets are missing"
@@ -75,8 +71,8 @@ jobs:
 
       - name: Sign APK
         env:
-          STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+          STORE_PASS: ${{ secrets.STORE_PASS }}
+          KEY_PASS: ${{ secrets.KEY_PASS }}
         run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
             --ks zarr-sarmaya.jks \
@@ -86,8 +82,7 @@ jobs:
             --out Zarr-Sarmaya-signed.apk \
             "$APK_PATH"
 
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify \
-            Zarr-Sarmaya-signed.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify Zarr-Sarmaya-signed.apk
 
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
