@@ -1,11 +1,13 @@
-Updated the local workflow to use setup-android v4, install `platform-tools` through the action, and install Android 35 plus build-tools 35.0.0 with `sdkmanager`. Java 17 and the signing and upload steps are unchanged.
+I’ve confirmed the authorized repository and am retrieving the file itself so I can preserve its exact contents and change only the YAML trigger key.
 
-Both previous runs used the same commit, `067279a`, which still contained `setup-android@v3`. Their logs show v3 attempting to install the deprecated `tools` package and failing because it could not find it. I did not commit or push, so GitHub will continue using the committed v3 workflow until the local change is committed.
+The corrected file passes YAML parsing, with `"on"` recognized as a string and `workflow_dispatch` present. I couldn’t update the repository itself because no local checkout is available; I did not commit or push. GitHub’s own workflow validation wasn’t run.
+
+[Corrected workflow file](file:///root/.copilot/session-state/2d3e21214672468a97c34f7a4c3df2a4/files/sign-apk.yml)
 
 ```yaml
 name: Sign Zarr Sarmaya APK
 
-on:
+"on":
   workflow_dispatch:
 
 permissions:
