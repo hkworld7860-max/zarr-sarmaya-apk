@@ -1,0 +1,79 @@
+
+name: Sign Zarr Sarmaya APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sign-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android Build Tools
+        run: sdkmanager "build-tools;35.0.0"
+
+      - name: Extract package ZIP
+        run: |
+          mkdir package
+          ZIP=$(find . -maxdepth 1 -iname "*.zip" | head -n 1)
+          test -n "$ZIP"
+          unzip -q "$ZIP" -d package
+
+      - name: Find unsigned APK
+        run: |
+          APK=$(find package -type f -iname "*unsigned.apk" | head -n 1)
+          if [ -z "$APK" ]; then
+            echo "Unsigned APK not found in ZIP"
+            exit 1
+          fi
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+
+      - name: Create signing key
+        env:
+          STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          keytool -genkeypair -v \
+            -keystore zarr-sarmaya.jks \
+            -alias zarrsarmaya \
+            -keyalg RSA -keysize 2048 \
+            -validity 10000 \
+            -storepass "$STORE_PASS" \
+            -keypass "$KEY_PASS" \
+            -dname "CN=Zarr Sarmaya, O=Zarr Sarmaya, C=PK"
+
+      - name: Sign APK
+        env:
+          STORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
+            --ks zarr-sarmaya.jks \
+            --ks-key-alias zarrsarmaya \
+            --ks-pass env:STORE_PASS \
+            --key-pass env:KEY_PASS \
+            --out Zarr-Sarmaya-signed.apk \
+            "$APK_PATH"
+
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify Zarr-Sarmaya-signed.apk
+
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Zarr-Sarmaya-Signed-APK
+          path: Zarr-Sarmaya-signed.apk
